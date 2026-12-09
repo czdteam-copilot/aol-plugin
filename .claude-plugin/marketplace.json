@@ -1,5 +1,5 @@
 {
-  "name": "aol-plugin",
+  "name": "cazoodle-staging",
   "owner": {
     "name": "Cazoodle",
     "url": "https://www.cazoodle.com"
@@ -9,15 +9,15 @@
   },
   "plugins": [
     {
-      "name": "academic-online",
-      "source": "./plugins/academic-online",
-      "description": "Find researchers, units, institutions and collaboration networks in Academic Online, with ready-made research-discovery workflows.",
+      "name": "cazoodle-plugin",
+      "source": "./plugins/cazoodle-plugin",
+      "description": "Two connectors developed by Cazoodle Inc. with ready-made workflows. Academic Online: find researchers, units, institutions and collaboration networks. GrantForward: find grants, pre-solicitations, awards and sponsors.",
       "version": "0.1.0",
       "author": {
-        "name": "Academic Online",
-        "url": "https://academic.online"
+        "name": "Cazoodle",
+        "url": "https://www.cazoodle.com"
       },
-      "homepage": "https://academic.online",
+      "homepage": "https://www.cazoodle.com",
       "category": "Research"
     }
   ]
