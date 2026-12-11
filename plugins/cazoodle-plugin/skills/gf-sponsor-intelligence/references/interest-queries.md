@@ -11,10 +11,9 @@ How `interests`, `advanced_interests`, and `sort_field` work on `search_sponsors
 
 Key matching rules for `advanced_interests`:
 
-- **Multi-word term**: must equal one interest **exactly** (e.g. `"cancer research"` matches only
-  the interest `"cancer research"`, not `"breast cancer research"`).
-- **Single-word term**: matches every interest that **contains** that word (e.g. `"cancer"`
-  matches `"cancer"`, `"cancer research"`, `"breast cancer"`).
+- **Multi-word term**: must equal one interest **exactly** (does not match longer phrases
+  containing it).
+- **Single-word term**: matches every interest that **contains** that word.
 - Use short, common research-interest terms — never sponsor names.
 - `*` and `?` are plain characters, not wildcards.
 
@@ -22,9 +21,9 @@ Key matching rules for `advanced_interests`:
 
 ```json
 {
-  "all": ["climate"],
-  "any": ["energy", "agriculture"],
-  "none": ["military"]
+  "all": ["topic"],
+  "any": ["subtopic", "exact multi-word interest"],
+  "none": ["excluded"]
 }
 ```
 
@@ -34,11 +33,11 @@ Key matching rules for `advanced_interests`:
 {
   "root_group": {
     "operator": "AND",
-    "terms": [{"value": "oncology", "required": true}],
+    "terms": [{"value": "topic", "required": true}],
     "groups": [
       {
         "operator": "OR",
-        "terms": [{"value": "pediatric"}, {"value": "immunotherapy"}]
+        "terms": [{"value": "subtopic"}, {"value": "exact multi-word interest"}]
       }
     ]
   }
@@ -59,8 +58,8 @@ its research interests (`{keyword, count}`):
 
 - Default sort: relevance to `query`, then `name` (`asc`).
 - `sort_field: "grant_count"` (`sort_direction` defaults to `desc`, most grants first):
-  - Slowest query in `search_sponsors` — use only for **one page** (`offset: 0`, `limit: 10–20`)
-    to pick the main agency among similar names or rank top funders. Do not paginate deeply.
+  - Slowest query in `search_sponsors` — use only for **one page** (`offset: 0`, `limit <= 20`)
+    to pick the main entity among similar names or rank top funders. Do not paginate deeply.
   - Ranks at most the first 100,000 matching sponsors.
   - Grant counts are refreshed every 2 minutes, so newly added grants may lag slightly.
 - Paging limits: `limit <= 20`, `offset + limit <= 100000` (rejected, not truncated).

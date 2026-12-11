@@ -1,7 +1,7 @@
 {
   "name": "cazoodle-plugin",
   "displayName": "Cazoodle",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Two connectors developed by Cazoodle Inc. with ready-made workflows. Academic Online: find researchers, units, institutions and collaboration networks. GrantForward: find grants, pre-solicitations, awards and sponsors.",
   "author": {
     "name": "Cazoodle",

@@ -1,6 +1,6 @@
 ---
 name: gf-funding-radar
-description: Track upcoming funding announcements (pre-solicitations, forecasts, notices of intent to publish/issue/reissue, requests for information, proposers' days) in GrantForward before full grant calls open. Use this whenever the user asks what funding is coming up, wants to monitor agency forecasts or notices of intent, asks about RFIs or proposers' days, or wants to build a 3-to-12-month grant pipeline in a topic or from specific sponsors, even if they never say "pre-solicitation". Resolves sponsors and categories, searches active announcements, vets top items for estimated publication and response dates, and delivers an actionable early-preparation pipeline. For grants already open now use gf-funding-finder; for past funded grants use gf-award-intelligence.
+description: Track upcoming funding announcements (pre-solicitations, forecasts, notices of intent to publish/issue/reissue, requests for information, proposers' days) in GrantForward before full grant calls open. Use whenever the user asks about upcoming funding, agency forecasts, notices of intent, RFIs, proposers' days, or wants to plan ahead for future solicitations in a topic or from specific sponsors. Resolves sponsors and categories, searches active announcements, inspects details for estimated publication and response dates, and delivers a grounded early-preparation overview. For grants already open now use gf-funding-finder; for past funded grants use gf-award-intelligence.
 compatibility: Requires the GrantForward (GF) MCP server and the gf_mcp scope, plus gf_pre_solicitations_read; gf_grants_read optionally checks whether an announced call is already open.
 metadata:
   publisher: GrantForward
@@ -8,109 +8,72 @@ metadata:
   scopes: "gf_mcp gf_pre_solicitations_read"
 ---
 
-# Funding radar: pre-solicitations and upcoming calls
+# Funding radar
 
-A pre-solicitation is an early signal — a forecast, a notice of intent (NOI), a request for
-information (RFI), or a proposers' day — **not** an open grant. Teams that catch forecasts 3–6
-months early have time to assemble partners, gather preliminary data, and respond to RFIs. This
-workflow turns GrantForward pre-solicitations into a dated preparation pipeline.
+Help the user spot early funding signals in GrantForward — forecasts, notices of intent (NOIs),
+requests for information (RFIs), and proposers' days — before full grant solicitations open.
+Remember that a pre-solicitation is an early notice, **not** an open grant application. Use your
+domain intelligence and reasoning freely to anticipate how agencies announce upcoming programs,
+explore beyond the user's literal phrasing, and deliver a grounded early-preparation view.
 
-## Ground rules for GrantForward tools
+## Reasoning mindset
 
-- Tool names may carry a host prefix (for example `mcp__gf__search_pre_solicitations`). Put every
-  argument inside the single `inp` object.
-- **Stop on missing access.** This workflow needs `search_pre_solicitations` and
-  `get_pre_solicitation_detail`, which need `gf_pre_solicitations_read`. If a call answers
-  `insufficient_scope: required gf_pre_solicitations_read`, tell the user that their GrantForward
-  access does not include pre-solicitation data (`gf_pre_solicitations_read`) and stop. Do not
-  substitute other GrantForward tools or answer from memory.
-- **Resolve named filters before searching:**
-  - Sponsors -> `search_sponsors(query="<distinctive words>")` (pass integer IDs in `sponsors`).
-    A sponsor is never a keyword.
-  - Fields -> `search_categories(query="...")` (pass exact returned names in `categories`).
+- **Think at the program and agency level, not just literal keywords.** Early forecasts and NOIs are
+  often framed around broad initiatives, divisions, or agency themes rather than a researcher's
+  narrow sub-topic. Reason about broader research areas, agency terminology, synonyms, and likely
+  sponsors or categories that could issue upcoming calls in this space.
+- **Explore adaptively.** Don't lock yourself into one narrow query or a rigid checklist. Combine
+  or pivot across angles as the question warrants (focused terms, broader themes, sponsor- or
+  category-led sweeps), follow leads surfaced by early hits (sponsors, recurring program wording,
+  categories), and reframe if initial results are sparse or off-target. Deduplicate across searches
+  and stop once you have a solid picture.
+- **Connect the dots when scopes allow.** If `gf_grants_read` is available and an announcement's
+  estimated publication date is near or in the past, use judgment to check `search_grants` for
+  whether the full solicitation has already opened.
+
+## Tool mechanics and hard constraints
+
+- **Calling convention & access**: tool names may carry a host prefix (e.g.,
+  `mcp__gf__search_pre_solicitations`); wrap all arguments in `inp`. Requires
+  `search_pre_solicitations` and `get_pre_solicitation_detail` (`gf_pre_solicitations_read`). On
+  `insufficient_scope`, inform the user and stop — do not answer from memory. Report OAuth or
+  backend errors plainly without blind retrying.
+- **Resolve named filters first** (unresolved names silently return 0 hits):
+  - Sponsors -> `search_sponsors(query="<distinctive words>")` (pass integer IDs in `sponsors`;
+    never put sponsor names in keywords).
+  - Categories -> `search_categories(query="...")` (pass exact returned names in `categories`).
 - **Critical query trap: never combine `keywords_any` with `sponsors`.** GrantForward ORs
-  `keywords_any` with the `sponsors` filter, which returns unrelated announcements from that
-  sponsor or unrelated sponsors matching the words. Put the sponsor IDs in `sponsors` and the
-  topic terms in `keywords_all` instead.
-- **Plain-text keyword rules**: `keywords_all`, `keywords_any` and `keywords_exclude` take plain
+  `keywords_any` with `sponsors`, returning unrelated announcements from that sponsor or unrelated
+  sponsors matching the words. Use `sponsors` with `keywords_all` (or omit keywords) instead.
+- **Plain-text keyword rules**: `keywords_all`, `keywords_any`, and `keywords_exclude` accept plain
   words and `"quoted phrases"` only — **no** `AND`, `OR`, `NOT`, parentheses, or minus signs.
   Words are matched as phrases; longer matches rank higher.
-- **Respect limits.** `limit` is at most 20 per page. `offset + limit` cannot exceed 100,000, and
-  `total` is capped at 100,000 (report 100,000 as "at least 100,000").
-- **An error is not "no announcements".** Report missing OAuth scopes or failed calls plainly and
-  stop retrying.
-- **Answer only from returned data.** Link every announcement to its returned `url` (the
-  GrantForward page — there is no link to the sponsor's original page, and no contact details in
-  the record). Say "not stated" instead of guessing dates or amounts.
+- **Filters & sorting**:
+  - Default `status` to `["Active"]` unless the user asks for expired/past or all announcements.
+  - `types` (`include`/`exclude`): upcoming calls (`Forecasted`, `Notice of Intent to Publish`,
+    `Notice of Intent to Issue`, `Notice of Intent to Reissue`), early engagement (`Request for
+    Information`, `Proposers' Day/Industry Day`), `Other`.
+  - `posting_dates` and `estimated_publication_dates`: `YYYY-MM-DD` bounds (`from`/`to`, either
+    optional; convert relative timeframes from today).
+  - `amounts` in USD (convert other currencies first). Only set `sources` when the user explicitly
+    names a collection site (exact mismatch returns 0 hits).
+  - Default sort (unset `sort_field`) puts newest estimated posting date first; use
+    `sort_field: "_score"` for topic relevance on broad keyword searches; other sorts
+    (`modified_date`, `title`, `estimated_posting_date`) default to `sort_direction: "asc"` (pass
+    `"desc"` for newest).
+- **Limits**: `limit <= 20`, `offset + limit <= 100,000`, `total` capped at 100,000 (report as
+  "at least 100,000").
 
-## 1. Frame the radar
+## Verification and delivery
 
-Settle from the request:
-
-- **Topic**: 1–4 core concepts (for `keywords_all`) and any exclusions (`keywords_exclude`).
-- **Status**: default to `["Active"]` unless the user asks for expired/past or all announcements.
-- **Sponsors or fields**: resolve via `search_sponsors` / `search_categories`.
-- **Announcement types** (`types: {"include": [...], "exclude": [...]}`):
-  - Forecasts / upcoming calls: `Forecasted`, `Notice of Intent to Publish`,
-    `Notice of Intent to Issue`, `Notice of Intent to Reissue`
-  - Early engagement: `Request for Information`, `Proposers' Day/Industry Day`
-  - Other: `Other`
-- **Dates**: convert relative phrases ("next 6 months", "posted this quarter") into `YYYY-MM-DD`
-  ranges (`from` / `to`, either end optional):
-  - `posting_dates`: when the pre-solicitation was posted.
-  - `estimated_publication_dates`: when the full grant call is expected to publish.
-- **Budget & source**: `amounts` in USD (estimated total; convert other currencies first);
-  `sources` are exact collection site names (e.g. `'grants.gov'`) — only set `sources` if the user
-  explicitly names one, because a wrong name returns 0 hits.
-
-## 2. Search and refine
-
-Call `search_pre_solicitations` with `limit: 20`:
-
-- **Default sort** (unset `sort_field`): newest estimated posting date first — best for monitoring
-  what was recently announced.
-- **Topic relevance**: set `sort_field: "_score"` when searching a broad topic with keywords.
-- **Other sorts**: `modified_date`, `title`, `estimated_posting_date` (`sort_direction` defaults
-  to `asc` when `sort_field` is set; use `desc` for newest).
-
-Adjusting:
-
-- **Few or no hits**: relax one constraint at a time — use fewer terms in `keywords_all`, drop a
-  category or type filter, widen date bounds, or unset `status` to see if announcements recently
-  expired — and report what you relaxed.
-- **Too many or off-topic hits**: add a distinguishing term to `keywords_all` or `keywords_exclude`,
-  switch to `sort_field: "_score"`, or narrow by sponsor/category.
-
-## 3. Vet top announcements
-
-Call `get_pre_solicitation_detail(pre_solicitation_id)` on the top 4–8 relevant announcements to
-extract:
-
-- `estimated_publication_date` (may be `YYYY-MM-DD` or sponsor prose like "Spring 2027")
-- `response_date` (critical for RFIs and Proposers' Days — action may be needed now)
-- `expiry_date` (note: for forecasts, the source's `expiry_date` can be earlier than
-  `response_date`; report both as returned)
-- `eligibility`, `submission` (how to respond or participate), `matching_requirement`, and
-  `description`
-
-If the user also has `gf_grants_read` and an announcement's estimated publication date is near or
-in the past, optionally run a quick `search_grants` for the sponsor + title keywords to check
-whether the full solicitation has already opened.
-
-## 4. Deliver
-
-Group the pipeline by action horizon, skipping empty groups:
-
-1. **Summary**: total active matches (noting "at least 100,000" if capped), date window, and any
-   relaxations.
-2. **Action needed soon (RFIs & Proposers' Days)**: items with an upcoming `response_date`.
-3. **Upcoming solicitations (Forecasts & NOIs)**:
-   `| Announcement | Sponsor | Type | Est. publication | Est. amount | Posting date | Status |`
-   Link every title to its GrantForward `url`. Note "not stated" for missing dates or amounts.
-4. **Key details & prep notes** (for vetted items): 2–3 lines each on scope, eligibility,
-   submission/response instructions, and whether a matching open grant was found.
-5. **Caveats**: pre-solicitations are forecasts — dates and funding levels can change or calls may
-   never be published; contact details are not stored in GrantForward (point users to the
-   GrantForward `url`).
-6. **Next steps**: offer to search currently open calls in the same topic with `gf-funding-finder`,
-   or inspect prior awards from these sponsors with `gf-award-intelligence`.
+- **Inspect promising announcements** with `get_pre_solicitation_detail(pre_solicitation_id)` to
+  read `estimated_publication_date` (may be a date or free-text timing), `response_date` (key for
+  RFIs and Proposers' Days), `expiry_date` (may precede `response_date` on forecasts — report both
+  as returned), `eligibility`, `submission`, `matching_requirement`, and `description`.
+- **Stay grounded.** Link every announcement to its returned GrantForward `url` (GrantForward does
+  not store separate sponsor-site links or contact details). State `not stated` rather than
+  guessing dates or amounts, and remind the user that forecasts can shift or be cancelled.
+- **Tailor the output to the user's planning horizon** (e.g., highlighting near-term RFIs or
+  Proposers' Days separately from longer-term forecasts), noting total matches, key filters or
+  relaxations, and helpful next steps (`gf-funding-finder` for open grants,
+  `gf-award-intelligence` for prior awards).
