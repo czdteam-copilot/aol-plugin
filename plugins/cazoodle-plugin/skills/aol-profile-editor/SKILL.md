@@ -1,7 +1,7 @@
 ---
 name: aol-profile-editor
 description: Edit an Academic Online (AOL) profile safely. Covers name, position, biography, homepage and other links, ORCID, Google Scholar, research keywords (pin, hide), affiliations (add or remove a department or unit, set the primary one), and profile entries such as education, positions, honors, activities and teaching (add, correct, delete, hide, reorder). Use this whenever the user asks to edit, update, fix, add to, clean up or refresh their AOL profile ("my profile") or, as an admin, a faculty member's profile, including "update my profile from my CV", from a website or URL, or from an uploaded file, even when they name only one field. It routes each request. Exact values the user states are applied after a short before-and-after check. Values that come from a URL, website or file are fetched, checked against the current profile and shown as a change plan. Photo, email, visibility and anything no tool edits yet go to the website's profile editor. Nothing is saved until the user reviews the exact changes.
-compatibility: Requires the Academic Online (AOL) MCP server with profile editing turned on, an OAuth sign-in (not an API key) and the aol_mcp, profile_info and aol_profile_write scopes; admins editing a faculty member also need aol_researchers_write. Optional, for edits taken from a source, web fetch or browsing and file or document connectors (Google Drive or Docs, Notion, OneDrive and others).
+compatibility: Requires the Academic Online (AOL) MCP server with profile editing turned on, an OAuth sign-in (not an API key) and the aol_mcp, profile_info and aol_profile_write scopes; admins editing a faculty member need aol_researchers_write and an admin role that covers that person, but no linked profile of their own. Optional, for edits taken from a source, web fetch or browsing and file or document connectors (Google Drive or Docs, Notion, OneDrive and others).
 metadata:
   publisher: Academic Online
   version: "1.0.0"
@@ -35,29 +35,73 @@ the person responsible for the profile sees exactly what will change before it d
    email address into the biography or a publication into a profile entry.
 5. **Report only what a tool result confirms.** "Saved" means the result said `changed: true`.
 
-## Step 1: Whose profile, and can it be edited here
+## Step 1: Whose profile, and may this user edit it
 
-- **The user's own profile**: use the `*_current_user_*` tools; they take no researcher ID. 
-If a read returns `profile_linked: false`, no profile is linked to this account: say so, 
-and that they have to link their account to a profile or create one on the website 
-`https://www.grantforward.com/profile/my_profile` 
-before anything can be edited.
-- **A faculty member's profile, as an admin**: find the `researcher_id` with
+Settle this before anything else: before opening a source, drafting a value or building a
+change plan. Work done for a profile the user may not edit is wasted, and a finished change
+plan invites someone to push it through another way.
+
+**Pick the target from the request**, not from the account:
+
+- **"My profile"**: the user's own. Use the `*_current_user_*` tools; they take no
+  researcher ID.
+- **A named faculty member**: an admin edit. Find the `researcher_id` with
   `search_researchers` or `get_unit_faculty`, confirm with the user which person it is, then
-  use the `*_researcher_*` tools. Name that person in every review. On `access_denied`, the
-  profile is outside the admin's management scope: say so and stop. Do not try other tools or
-  other researchers to get around it.
-- **The edit tools are not in the tool list, or a call fails with `insufficient_scope` or
-  `profile_write_unavailable`**: editing through the assistant is not available on this
-  connection. The `update_*` and `reorder_*` tools appear only when the server has profile
-  editing on and the sign-in carries `aol_profile_write` (`aol_researchers_write` for an
-  admin edit); an API key never gets them. Tell the user which access is missing, and do not
-  reach for other tools to make the change. Still do the useful part: work out the changes,
-  show them as a list the user can apply by hand, and give the website link (Route C).
+  use the `*_researcher_*` tools, and name that person in every review. An admin edit depends
+  on the admin's role and its scope (their institution or unit), not on a profile of their
+  own. So do not read the admin's own profile first, and do not treat an unlinked account as
+  a reason to refuse: an admin with no linked profile edits the faculty in their scope like
+  any other admin.
+
+**Then check that the edit tools are there.** Look in the tool list for the `update_*` and
+`reorder_*` tools the request needs (`update_current_user_*` for the user's own profile,
+`update_researcher_*` for an admin edit). The server lists them only when it has profile
+editing on and the sign-in carries `aol_profile_write` (`aol_researchers_write` for an admin
+edit); an API key never gets them. If they are missing, stop early (below) without calling
+anything. A request that is website-only anyway (Route C) needs no edit tool and skips this
+check.
+
+**Then check permission with one read.** Make the first call the read tool for the target and
+the part the request touches (see the map below). The admin reads apply the same rule as the
+edits, so the answer is reliable, and a read that succeeds also gives the current values and
+the `version` you need later.
+
+### Stop early when the user may not edit the profile
+
+| What you find | What it means | Tell the user |
+|---|---|---|
+| The edit tools are not in the tool list | Editing through the assistant is not available on this connection: the server has it off, or the sign-in lacks the write scope or is an API key | Editing is not available here, and why it can be (profile editing off, or a sign-in without `aol_profile_write` / `aol_researchers_write`). One line may add that they can still make the change themselves in the website's profile editor |
+| `profile_linked: false` (own profile; an edit would fail with `profile_not_linked`) | No profile is linked to this account | They have to link the account to a profile, or create one, at `https://www.grantforward.com/profile/my_profile`. Add that an admin can still edit a faculty member in their scope: ask them to name the person |
+| `access_denied`, no admin role that allows editing faculty profiles | The account cannot edit anyone else's profile | Only the profile's owner or an admin of their institution or unit can edit it |
+| `access_denied`, the profile does not exist or is outside the management scope | This admin's role does not cover this person | The profile is outside the institutions or units they manage. Another person in their scope can still be edited |
+| `access_denied` on the user's own profile | The sign-in is an API key, or the account or profile is not available | Editing needs an OAuth sign-in to an active account |
+| `insufficient_scope`, on a read or an edit | The sign-in was not granted the scope the call needs | Which scope is missing, from the tool's message (`aol_profile_write` for their own profile, `aol_researchers_write` for an admin edit), and that they have to sign in to the connector again and grant it |
+
+In each of these cases stop there, in that same reply:
+
+- Say plainly that the edit cannot be made and why, using the tool's message.
+- Do not open sources, extract values, draft text or show a change plan for that profile.
+- Do not try other tools, other IDs for the same person or the user's own tools to get around
+  it. When the user may not edit the profile at all (not linked, `access_denied`), do not
+  send them to the website's editor for it either: the same rule applies there.
+- If the request also has a part the user may do (another faculty member in scope, their own
+  linked profile), carry on with that part and say which part stopped.
+
+The same rule holds later: if an edit fails with `access_denied`, `profile_not_linked` or
+`insufficient_scope` after the read succeeded, stop and report it; do not retry. The read of
+the user's own profile does not need the write scope, so a missing `aol_profile_write` can
+show only at the edit.
+
+`profile_write_unavailable` on an edit means the server could not take the edit just now, or
+has editing off. The user has already seen the review by then, so report those changes as not
+applied and stop; do not resend them or try another tool.
 
 Keep the `researcher_id` that every read returns. The website link needs it.
 
 ## Step 2: Route the request
+
+Route only what passed Step 1. A request for a profile the user may not edit has no route: it
+ended at the early stop.
 
 | The request | Route |
 |---|---|
@@ -75,7 +119,8 @@ The user is the authority on their own profile, so do not research what they tol
 to one read, one short review and one edit.
 
 1. **Read the current state** with the matching read tool (see the map below). It gives the
-   current values and the `version` the edit must quote.
+   current values and the `version` the edit must quote. The read from Step 1 counts if it
+   covers the field.
 2. **Fit the value to the field.** Use the user's wording; change only what the field's format
    requires (an ORCID iD, a keyword's recognized form). If the value looks like a slip (a
    graduation year in the future, a link to someone else's page), ask.
@@ -88,7 +133,8 @@ to one read, one short review and one edit.
 Here the values come from a source, and a source can be about someone else, out of date, or
 wrong. The extra steps exist so that none of that reaches a public profile unseen.
 
-1. **Open the source.** Use whatever this host offers: web fetch or browsing for a URL, the
+1. **Open the source**, after the Step 1 read has shown the profile can be edited. Use
+   whatever this host offers: web fetch or browsing for a URL, the
    file itself for an upload, a document connector for a drive link. Open only sources the user
    pointed to; for "my website", confirm which address (the profile's homepage and links are
    the usual candidates). If a source cannot be opened (sign-in wall, blocked, empty), say so
@@ -147,8 +193,8 @@ place of the braces:
 
 Say plainly that this change is made on the website, give the link as a clickable address, and
 say in one line what to change there. For an admin, use the faculty member's `researcher_id`.
-If no profile is linked there is no ID for the link: tell the user to sign in on the website
-and open their profile from there. Then carry on with whatever else they asked that the tools
+If the user's own profile is not linked there is no ID for the link: tell the user to sign in
+on the website and open their profile from there. Then carry on with whatever else they asked that the tools
 can do.
 
 ## Field and tool map
