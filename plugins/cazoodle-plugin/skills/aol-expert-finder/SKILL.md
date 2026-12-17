@@ -4,7 +4,7 @@ description: Find qualified academic experts on a research topic in Academic Onl
 compatibility: Requires the Academic Online (AOL) MCP server and the aol_mcp scope, plus aol_researchers_read.
 metadata:
   publisher: Academic Online
-  version: "1.1.0"
+  version: "1.2.0"
   scopes: "aol_mcp aol_researchers_read"
 ---
 
@@ -52,7 +52,8 @@ confirm it against their sponsor's or journal's policy.
 ## 2. Build a precise topic query
 
 - Call `suggest_related_keywords(keywords=[...])` to learn the concept names AOL uses, and to spot
-  variants worth adding.
+  variants worth adding. Prefer related rows at level 3 or 2, verified glossary topics, over
+  level 4, common noun phrases.
 - Use a `keyword_query` for structured topics:
   - `must` for the core concept
   - `should` for variants and sub-areas
@@ -63,8 +64,14 @@ confirm it against their sponsor's or journal's policy.
   `honor_award:("CAREER")`, `position:Professor`, or `department:("Materials Science")`. Operators
   must be uppercase, and phrases need quotes. Check complex expressions with
   `validate_search_query` first.
-- Given a manuscript or proposal abstract, pass it as `project_abstracts=["..."]` and inspect
-  `extracted_keywords`.
+- Given a manuscript or proposal abstract, call
+  `extract_research_keywords(text="<abstract>", title="<title, if any>")`. Its candidates are
+  broad and unverified. Read each `definition` and keep 5-15 concepts the abstract is
+  actually about, preferring `wording` evidence and dropping wrong senses. Only levels 0-3
+  are the verified glossary, and level 4 holds common noun phrases, so take specific concepts
+  in the order level 3, 2, 4, 1, 0, the order the list comes in. Use the kept concepts as `research_interests` or as
+  `keyword_query` clauses. Show the user the keywords you kept, never the candidate list, and
+  check `extracted_keywords` in the search result.
 
 ## 3. Search and rank
 

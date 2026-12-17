@@ -16,6 +16,7 @@ After installing, connect each connector below in Claude and sign in. What you c
 - `aol-expert-finder` (`aol-mcp`)
 - `aol-grant-team-builder` (`aol-mcp`)
 - `aol-international-networks` (`aol-mcp`)
+- `aol-profile-editor` (`aol-mcp`)
 - `aol-research-landscape` (`aol-mcp`)
 - `aol-research-outreach` (`aol-mcp`)
 - `gf-award-intelligence` (`gf-mcp`)

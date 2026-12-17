@@ -4,7 +4,7 @@ description: Analyze research topic trends and benchmark institutions with the A
 compatibility: Requires the Academic Online (AOL) MCP server and the aol_mcp scope, plus aol_institutions_read; aol_researchers_read for top researchers; profile_info for 'my institution'.
 metadata:
   publisher: Academic Online
-  version: "1.1.0"
+  version: "1.2.0"
   scopes: "aol_mcp aol_institutions_read aol_researchers_read profile_info"
 ---
 
@@ -51,7 +51,9 @@ otherwise state your assumption in the report.
 ## Step 2: Normalize the topics
 
 Call `suggest_related_keywords` with `keywords` set to the user's terms. It returns related concepts
-with `researcher_count`. Use the concept names it returns, because they match AOL's glossary. The
+with `researcher_count`. Use the concept names it returns, because they match AOL's glossary.
+Prefer related concepts at level 3 or 2, verified glossary topics, over level 4, which holds
+common noun phrases found across many fields. The
 counts also give scale: a topic with 40 researchers behaves differently from one with 4,000, and
 tiny topics produce noisy trends.
 

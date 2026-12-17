@@ -4,7 +4,7 @@ description: Find potential research collaborators with the Academic Online (AOL
 compatibility: Requires the Academic Online (AOL) MCP server and the aol_mcp scope, plus aol_researchers_read; aol_units_read for departments; profile_info for 'me'.
 metadata:
   publisher: Academic Online
-  version: "1.1.0"
+  version: "1.2.0"
   scopes: "aol_mcp aol_researchers_read aol_units_read profile_info"
 ---
 
@@ -79,7 +79,7 @@ is a strong lead.
 | Channel | Call | Good for |
 |---|---|---|
 | Network suggestions | `suggest_researcher_collaborators(researcher_id, keywords=[topic terms], exclude_institution_id=<own institution>)` when partners must be external | People near the focal's network, with `suggestion_score`, `potential_collab_topics` and `common_keywords`. US researchers only. |
-| Project fit | `search_researchers(project_abstracts=["<1-2 paragraph project description>"], exclude_institution_ids=[...])` | Extracts concepts from the description. Check `extracted_keywords` to confirm the search understood the project. |
+| Project fit | `extract_research_keywords(text="<project description>")`, then `search_researchers(research_interests=[<concepts you kept>], exclude_institution_ids=[...])` | The candidates are broad and unverified. Read each `definition` and keep the 5-15 concepts the project is actually about, preferring `wording` evidence; drop wrong senses. Only levels 0-3 are the verified glossary and level 4 holds common noun phrases, so take specific concepts in the order level 3, 2, 4, 1, 0, the order the list comes in. Show the user the keywords you kept, never the candidate list. Kept concepts that the focal's `research_keywords` don't cover are the gap topics for the next row. |
 | Gap topics | `search_researchers(keyword_query={"must": [...], "should": [...]}, ...)` for each topic the project needs but the focal lacks | Complementary expertise |
 | Similar profile | `search_researchers(seed_profile_ids=["<focal id>"])` | Peers working on the same problems. Similar, not complementary. |
 | Department-level | `suggest_unit_collaborators(unit_id, mode: "external")`, then `get_unit_faculty` | When the user is thinking about a department partnership |
